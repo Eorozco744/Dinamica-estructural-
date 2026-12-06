@@ -1,194 +1,1470 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="dark">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Simulador 3D de Dinámica Estructural — 1GDL</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador 3D de Dinámica Estructural — 1 Grado de Libertad (1GDL)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Three.js (r128) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- OrbitControls for Three.js r128 -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              900: '#0f172a',
+              950: '#090d16',
+            }
+          }
+        }
+      }
+    };
+  </script>
   <style>
-    :root { --fondo:#0f172a; --panel:#1e293b; --tarjeta:#0b1220; --borde:#334155; --acento:#38bdf8; --verde:#10b981; --ambar:#f59e0b; --rosa:#f43f5e; --texto:#f1f5f9; --muted:#94a3b8 }
-    * { box-sizing:border-box }
-    body { margin:0; background:var(--fondo); color:var(--texto); font-family:'Segoe UI',system-ui,sans-serif }
-    header { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; padding:14px 24px; border-bottom:1px solid var(--borde); background:#111827 }
-    h1 { margin:0; color:var(--acento); font-size:1.25rem }
-    header p { margin:4px 0 0; color:var(--muted); font-size:.82rem }
-    .preajustes { display:flex; flex-wrap:wrap; gap:6px }
-    button { cursor:pointer }
-    .preajustes button,.control { border:1px solid var(--borde); border-radius:6px; background:var(--panel); color:var(--texto); padding:7px 10px }
-    .preajustes button:hover,.control:hover { border-color:var(--acento); color:var(--acento) }
-    .layout { max-width:1650px; margin:auto; padding:16px; display:grid; grid-template-columns:360px minmax(0,1fr); gap:16px }
-    .panel { background:var(--panel); border:1px solid var(--borde); border-radius:10px; padding:16px }
-    .panel h2 { margin:0 0 14px; padding-bottom:8px; border-bottom:1px solid var(--borde); color:var(--acento); font-size:.95rem; text-transform:uppercase }
-    .grupo { margin-bottom:12px }
-    .fila { display:grid; grid-template-columns:1fr 1fr; gap:10px }
-    label { display:block; margin-bottom:4px; color:var(--muted); font-size:.8rem }
-    input,select { width:100%; border:1px solid var(--borde); border-radius:6px; background:var(--tarjeta); color:var(--texto); padding:8px 10px }
-    input:focus,select:focus { outline:none; border-color:var(--acento) }
-    .principal { width:100%; margin-top:6px; border:0; border-radius:6px; background:var(--acento); color:#07111f; font-weight:700; padding:10px }
-    .principal:hover { background:#0284c7; color:white }
-    .derecha { min-width:0; display:flex; flex-direction:column; gap:16px }
-    .visual { display:grid; grid-template-columns:1.1fr 1fr; gap:16px }
-    #visor3d { width:100%; height:360px; overflow:hidden; border:1px solid var(--borde); border-radius:8px; background:#060b14 }
-    .controles { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px }
-    .activo { background:var(--verde)!important; color:#06281e!important }
-    #hud { margin-left:auto; padding:5px 10px; border:1px solid var(--borde); border-radius:6px; background:var(--tarjeta); color:var(--ambar); font-family:monospace }
-    .graficas { display:flex; flex-direction:column; gap:12px }
-    .grafica { height:195px; padding:10px; border:1px solid var(--borde); border-radius:8px; background:var(--tarjeta) }
-    .pasos { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:12px }
-    .paso { border:1px solid var(--borde); border-left:4px solid var(--acento); border-radius:6px; background:var(--tarjeta); padding:12px }
-    .paso.amort { border-left-color:var(--ambar) }.paso.carac { border-left-color:var(--verde) }.paso.resp { border-left-color:var(--rosa) }
-    .paso h3 { margin:0 0 6px; font-size:.85rem }
-    .formula { margin:6px 0; padding:6px 9px; overflow-x:auto; border-radius:4px; background:#131c31; color:#7dd3fc; font-family:'Cambria Math',serif }
-    .detalle { color:#cbd5e1; font-size:.82rem }.detalle strong { color:white }
-    @media (max-width:1280px) { .visual { grid-template-columns:1fr } }
-    @media (max-width:1050px) { .layout { grid-template-columns:1fr } }
-    @media (max-width:600px) { header { padding:12px }.layout { padding:8px }.fila { grid-template-columns:1fr } #visor3d { height:300px } #hud { width:100%; margin-left:0 } }
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .font-math {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1;
+    }
   </style>
 </head>
-<body>
-<header>
-  <div><h1>Dinámica Estructural 1GDL — Simulador 3D</h1><p>Traslación u(t) y rotación θ(t) con análisis dinámico paso a paso</p></div>
-  <div class="preajustes">
-    <button onclick="ejemplo('cuaderno')">T = 1.2 s</button>
-    <button onclick="ejemplo('clase05')">f = 0.5 Hz</button>
-    <button onclick="ejemplo('clase03')">f = 0.3 Hz</button>
-    <button onclick="ejemplo('resonancia')">Resonancia</button>
-    <button onclick="ejemplo('rotacion')">Rotación θ(t)</button>
-  </div>
-</header>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-sky-500 selection:text-white">
 
-<main class="layout">
-  <aside class="panel">
-    <h2>1. Parámetros del sistema</h2>
-    <div class="grupo"><label>Tipo de grado de libertad</label><select id="modo" onchange="actualizarEtiquetas()"><option value="traslacion">Traslación lateral u(t)</option><option value="rotacion">Rotación angular θ(t)</option></select></div>
-    <div class="grupo"><label>Dato base conocido</label><select id="tipoBase" onchange="actualizarBase()"><option value="T">Período natural Tn</option><option value="f">Frecuencia cíclica fn</option><option value="w">Frecuencia circular ωn</option><option value="mk">Masa/Inercia y rigidez</option></select></div>
-    <div class="grupo" id="grupoBase"><label id="lblBase">Período natural Tn [s]</label><input id="valorBase" type="number" step="any" value="1.2"></div>
-    <div class="fila">
-      <div class="grupo"><label id="lblInercia">Masa m [kg]</label><input id="inercia" type="number" step="any" value="1000"></div>
-      <div class="grupo"><label id="lblRigidez">Rigidez k [N/m]</label><input id="rigidez" type="number" step="any" value="27415.57"></div>
+  <!-- HEADER / BARRA SUPERIOR -->
+  <header class="bg-slate-900/90 border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30 backdrop-blur">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+        <i class="fa-solid fa-building-columns text-white text-lg"></i>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">
+          Dinámica Estructural <span class="text-sky-400">1GDL / SDOF</span>
+        </h1>
+        <p class="text-xs text-slate-400">Simulador 3D Interactivo • Traslación u(t) &amp; Rotación θ(t) • Memoria Paso a Paso</p>
+      </div>
     </div>
 
-    <h2>2. Amortiguamiento</h2>
-    <div class="fila">
-      <div class="grupo"><label>Ingresar mediante</label><select id="tipoAmort" onchange="actualizarAmortiguamiento()"><option value="zeta">Razón ζ</option><option value="c">Coeficiente c</option></select></div>
-      <div class="grupo"><label id="lblAmort">Razón ζ [adim.]</label><input id="valorAmort" type="number" step="any" value="0.05"></div>
+    <!-- EJEMPLOS RÁPIDOS -->
+    <div class="flex flex-wrap items-center gap-1.5">
+      <span class="text-xs font-medium text-slate-400 mr-1 hidden md:inline">Ejemplos rápidos:</span>
+      <button onclick="cargarPreset('cuaderno_12')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-sky-600/20 hover:text-sky-300 border border-slate-700 hover:border-sky-500/50 transition">
+        Cuaderno (T=1.2s)
+      </button>
+      <button onclick="cargarPreset('clase_05')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-sky-600/20 hover:text-sky-300 border border-slate-700 hover:border-sky-500/50 transition">
+        Clase (f=0.5Hz)
+      </button>
+      <button onclick="cargarPreset('clase_03')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-sky-600/20 hover:text-sky-300 border border-slate-700 hover:border-sky-500/50 transition">
+        Clase (f=0.3Hz)
+      </button>
+      <button onclick="cargarPreset('portico_sub')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-emerald-600/20 hover:text-emerald-300 border border-slate-700 hover:border-emerald-500/50 transition">
+        Pórtico (m, k, c)
+      </button>
+      <button onclick="cargarPreset('resonancia')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-rose-600/20 hover:text-rose-300 border border-slate-700 hover:border-rose-500/50 transition">
+        Resonancia
+      </button>
+      <button onclick="cargarPreset('rotacion')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-amber-600/20 hover:text-amber-300 border border-slate-700 hover:border-amber-500/50 transition">
+        Rotación θ(t)
+      </button>
     </div>
+  </header>
 
-    <h2>3. Condiciones iniciales y carga</h2>
-    <div class="fila">
-      <div class="grupo"><label id="lblQ0">Desplazamiento u₀ [m]</label><input id="q0" type="number" step="any" value="0.08"></div>
-      <div class="grupo"><label id="lblQd0">Velocidad u'₀ [m/s]</label><input id="qd0" type="number" step="any" value="0"></div>
-    </div>
-    <div class="fila">
-      <div class="grupo"><label id="lblF0">Fuerza F₀ [N]</label><input id="f0" type="number" step="any" value="0"></div>
-      <div class="grupo"><label>Frecuencia ωf [rad/s]</label><input id="wf" type="number" step="any" value="0"></div>
-    </div>
-    <div class="grupo"><label>Tiempo máximo [s]</label><input id="tmax" type="number" step="any" value="10"></div>
-    <button class="principal" onclick="calcular()">Calcular y animar</button>
-  </aside>
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1800px] w-full mx-auto">
 
-  <section class="derecha">
-    <div class="visual">
-      <div class="panel"><h2>Modelo 3D interactivo</h2><div id="visor3d"></div><div class="controles"><button id="play" class="control activo" onclick="togglePlay()">⏸ Pausar</button><button class="control" onclick="reiniciar()">↺ Reiniciar</button><button id="autorota" class="control" onclick="toggleRotacion()">🔄 Auto-Rotar</button><span id="hud">t = 0.00 s | u = 0.000 m</span></div></div>
-      <div class="panel"><h2>Respuesta dinámica</h2><div class="graficas"><div class="grafica"><canvas id="grafTiempo"></canvas></div><div class="grafica"><canvas id="grafFase"></canvas></div></div></div>
-    </div>
-    <div class="panel"><h2>Memoria de cálculo</h2><div id="pasos" class="pasos"></div></div>
-  </section>
-</main>
+    <!-- =================================================================== -->
+    <!-- COLUMNA IZQUIERDA: PANEL DE CONTROL EDITABLE (4 cols en desktop)    -->
+    <!-- =================================================================== -->
+    <aside class="lg:col-span-4 xl:col-span-3 space-y-4">
 
-<script>
-let scene,camera,renderer,controls,grupo,masa,columnaIzq,columnaDer,rotor;
-let chartTiempo=null,chartFase=null;
-let sim={t:[],q:[],qd:[],modo:'traslacion',tmax:10};
-let tiempo=0,reproduciendo=true,ultimo=performance.now();
+      <!-- 1. SELECTOR DE GRADO DE LIBERTAD -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+          1. Grado de Libertad (GDL)
+        </label>
+        <div class="grid grid-cols-2 gap-2 p-1 bg-slate-950 rounded-xl border border-slate-800">
+          <button id="btn-modo-traslacion" onclick="setModo('traslacion')" class="py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition bg-sky-600 text-white shadow">
+            <i class="fa-solid fa-arrows-left-right"></i> Traslación u(t)
+          </button>
+          <button id="btn-modo-rotacion" onclick="setModo('rotacion')" class="py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition text-slate-400 hover:text-white">
+            <i class="fa-solid fa-rotate"></i> Rotación θ(t)
+          </button>
+        </div>
+      </div>
 
-function iniciar3D(){
-  const contenedor=document.getElementById('visor3d');
-  scene=new THREE.Scene(); scene.background=new THREE.Color(0x060b14);
-  camera=new THREE.PerspectiveCamera(45,contenedor.clientWidth/contenedor.clientHeight,.1,100); camera.position.set(5.5,4.2,6.8);
-  renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(window.devicePixelRatio,2)); renderer.setSize(contenedor.clientWidth,contenedor.clientHeight); contenedor.appendChild(renderer.domElement);
-  controls=new THREE.OrbitControls(camera,renderer.domElement); controls.enableDamping=true; controls.target.set(0,1.5,0);
-  scene.add(new THREE.AmbientLight(0xffffff,.65)); const luz=new THREE.DirectionalLight(0xffffff,.9); luz.position.set(6,10,7); scene.add(luz);
-  scene.add(new THREE.GridHelper(10,20,0x334155,0x1e293b));
-  const base=new THREE.Mesh(new THREE.BoxGeometry(3.6,.25,2.2),new THREE.MeshStandardMaterial({color:0x334155})); base.position.y=.125; scene.add(base);
-  grupo=new THREE.Group(); scene.add(grupo);
-  const materialColumna=new THREE.MeshStandardMaterial({color:0x38bdf8,roughness:.4});
-  columnaIzq=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,2.8,16),materialColumna); columnaDer=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,2.8,16),materialColumna);
-  columnaIzq.position.set(-1.2,1.65,0); columnaDer.position.set(1.2,1.65,0); grupo.add(columnaIzq,columnaDer);
-  masa=new THREE.Mesh(new THREE.BoxGeometry(3,.35,1.8),new THREE.MeshStandardMaterial({color:0xf59e0b,roughness:.35})); masa.position.set(0,3.1,0); grupo.add(masa);
-  rotor=new THREE.Group();
-  const eje=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,2.6,16),new THREE.MeshStandardMaterial({color:0x94a3b8})); eje.position.y=1.4;
-  const barra=new THREE.Mesh(new THREE.BoxGeometry(3.2,.28,.45),new THREE.MeshStandardMaterial({color:0x10b981})); barra.position.y=2.7;
-  const esferaGeo=new THREE.SphereGeometry(.28,20,20), esferaMat=new THREE.MeshStandardMaterial({color:0xf43f5e});
-  const esfera1=new THREE.Mesh(esferaGeo,esferaMat),esfera2=new THREE.Mesh(esferaGeo,esferaMat); esfera1.position.set(-1.55,2.7,0); esfera2.position.set(1.55,2.7,0);
-  rotor.add(eje,barra,esfera1,esfera2); rotor.visible=false; scene.add(rotor);
-  window.addEventListener('resize',()=>{camera.aspect=contenedor.clientWidth/contenedor.clientHeight;camera.updateProjectionMatrix();renderer.setSize(contenedor.clientWidth,contenedor.clientHeight)});
-  requestAnimationFrame(animar);
-}
+      <!-- 2. PROPIEDADES DINÁMICAS BASE -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            2. Propiedades Dinámicas
+          </label>
+          <span class="text-[11px] text-sky-400 font-mono">ωn = 2π·fn = √(k/m)</span>
+        </div>
 
-function animar(ahora){
-  requestAnimationFrame(animar); const dt=(ahora-ultimo)/1000; ultimo=ahora;
-  if(reproduciendo&&sim.t.length){tiempo+=dt;if(tiempo>sim.tmax)tiempo=0}
-  if(sim.t.length){const indice=Math.min(sim.t.length-1,Math.floor((tiempo/sim.tmax)*(sim.t.length-1)));const q=sim.q[indice];const max=Math.max(...sim.q.map(Math.abs),1e-6);
-    if(sim.modo==='traslacion'){grupo.visible=true;rotor.visible=false;const despl=(q/max)*1.1;masa.position.x=despl;columnaIzq.position.x=-1.2+despl*.5;columnaDer.position.x=1.2+despl*.5;const inclinacion=-Math.atan2(despl,2.8);columnaIzq.rotation.z=inclinacion;columnaDer.rotation.z=inclinacion;document.getElementById('hud').textContent=`t = ${sim.t[indice].toFixed(2)} s | u = ${q.toFixed(4)} m`}
-    else{grupo.visible=false;rotor.visible=true;rotor.rotation.y=(q/max)*.75;document.getElementById('hud').textContent=`t = ${sim.t[indice].toFixed(2)} s | θ = ${q.toFixed(4)} rad`}
-  }
-  controls.update();renderer.render(scene,camera);
-}
-function togglePlay(){reproduciendo=!reproduciendo;const b=document.getElementById('play');b.textContent=reproduciendo?'⏸ Pausar':'▶ Reproducir';b.classList.toggle('activo',reproduciendo)}
-function reiniciar(){tiempo=0}
-function toggleRotacion(){controls.autoRotate=!controls.autoRotate;controls.autoRotateSpeed=3;document.getElementById('autorota').classList.toggle('activo',controls.autoRotate)}
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">¿Qué dato base conoces?</label>
+          <select id="tipo-entrada-base" onchange="actualizarInputsBase()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-medium text-white focus:outline-none focus:border-sky-500">
+            <option value="Tn">Período Natural Tn (s)</option>
+            <option value="fn">Frecuencia Cíclica Natural fn (Hz)</option>
+            <option value="wn">Frecuencia Circular Natural ωn (rad/s)</option>
+            <option value="mk" id="opt-mk">Masa (m) y Rigidez (k)</option>
+          </select>
+        </div>
 
-function actualizarEtiquetas(){const r=document.getElementById('modo').value==='rotacion';document.getElementById('lblInercia').textContent=r?'Inercia Iθ [kg·m²]':'Masa m [kg]';document.getElementById('lblRigidez').textContent=r?'Rigidez kθ [N·m/rad]':'Rigidez k [N/m]';document.getElementById('lblQ0').textContent=r?'Ángulo inicial θ₀ [rad]':'Desplazamiento u₀ [m]';document.getElementById('lblQd0').textContent=r?"Velocidad angular θ'₀ [rad/s]":"Velocidad u'₀ [m/s]";document.getElementById('lblF0').textContent=r?'Momento M₀ [N·m]':'Fuerza F₀ [N]'}
-function actualizarBase(){const tipo=document.getElementById('tipoBase').value;document.getElementById('grupoBase').style.display=tipo==='mk'?'none':'block';if(tipo==='T')document.getElementById('lblBase').textContent='Período natural Tn [s]';if(tipo==='f')document.getElementById('lblBase').textContent='Frecuencia cíclica fn [Hz]';if(tipo==='w')document.getElementById('lblBase').textContent='Frecuencia circular ωn [rad/s]'}
-function actualizarAmortiguamiento(){document.getElementById('lblAmort').textContent=document.getElementById('tipoAmort').value==='zeta'?'Razón ζ [adim.]':'Coeficiente c'}
+        <!-- Contenedor dinámico para Tn / fn / wn -->
+        <div id="grupo-frecuencia" class="space-y-2">
+          <div>
+            <label id="lbl-freq-val" class="block text-xs font-medium text-slate-300 mb-1">Período Natural Tn [s]</label>
+            <input type="number" id="inp-freq-val" step="any" min="0.01" value="1.2" oninput="calcularYActualizar()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-sky-300 focus:outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label id="lbl-masa-opcional" class="block text-xs font-medium text-slate-400 mb-1">Masa m [kg] <span class="text-[10px] text-slate-500">(opcional, para hallar k y c)</span></label>
+            <input type="number" id="inp-masa-opcional" step="any" min="0.01" value="1000" oninput="calcularYActualizar()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500" />
+          </div>
+        </div>
 
-function ejemplo(nombre){
- const valores={cuaderno:['traslacion','T','1.2','1000','0.05','zeta','0.08','0','0','0','10'],clase05:['traslacion','f','0.5','1500','0.04','zeta','0.10','0','0','0','12'],clase03:['traslacion','f','0.3','1500','0.04','zeta','0.10','0','0','0','15'],resonancia:['traslacion','mk','',1000,'40000','zeta','0','0','800','6.324555','8'],rotacion:['rotacion','mk','',1200,'48000','zeta','0.05','0','0','0','8']};
- const v=valores[nombre];document.getElementById('modo').value=v[0];document.getElementById('tipoBase').value=v[1];document.getElementById('valorBase').value=v[2];document.getElementById('inercia').value=v[3];document.getElementById('rigidez').value=v[4];document.getElementById('tipoAmort').value=v[5];document.getElementById('valorAmort').value=v[5]==='zeta'?v[4]:v[4];
- // Para los ejemplos de ζ se usa el índice correcto de cada conjunto
- if(nombre==='cuaderno'||nombre==='clase05'||nombre==='clase03'||nombre==='rotacion'||nombre==='resonancia')document.getElementById('valorAmort').value={cuaderno:'0.05',clase05:'0.04',clase03:'0.04',rotacion:'0.06',resonancia:'0'}[nombre];
- document.getElementById('q0').value=v[6];document.getElementById('qd0').value=v[7];document.getElementById('f0').value=v[8];document.getElementById('wf').value=v[9];document.getElementById('tmax').value=v[10];actualizarEtiquetas();actualizarBase();actualizarAmortiguamiento();calcular();
-}
+        <!-- Contenedor dinámico para Masa/Inercia y Rigidez -->
+        <div id="grupo-mk" class="hidden grid grid-cols-2 gap-2">
+          <div>
+            <label id="lbl-m" class="block text-xs font-medium text-slate-300 mb-1">Masa m [kg]</label>
+            <input type="number" id="inp-m" step="any" min="0.01" value="5000" oninput="calcularYActualizar()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-sky-300 focus:outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label id="lbl-k" class="block text-xs font-medium text-slate-300 mb-1">Rigidez k [N/m]</label>
+            <input type="number" id="inp-k" step="any" min="0.01" value="200000" oninput="calcularYActualizar()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-sky-300 focus:outline-none focus:border-sky-500" />
+          </div>
+        </div>
 
-function numero(id){const n=parseFloat(document.getElementById(id).value);return Number.isFinite(n)?n:0}
-function calcular(){
- const modo=document.getElementById('modo').value,rot=modo==='rotacion',coord=rot?'θ':'u',vel=rot?"θ'":"u'",iner=rot?'Iθ':'m',rig=rot?'kθ':'k',unidad=rot?'rad':'m';
- let m=numero('inercia'),k=numero('rigidez'),wn,fn,Tn;
- if(m<=0) m=1;if(k<=0) k=1;
- const tipo=document.getElementById('tipoBase').value,base=numero('valorBase');
- if(tipo==='T'){Tn=base>0?base:1;fn=1/Tn;wn=2*Math.PI*fn;if(document.getElementById('tipoBase').value!=='mk')k=m*wn*wn}
- else if(tipo==='f'){fn=base>0?base:1;Tn=1/fn;wn=2*Math.PI*fn;k=m*wn*wn}
- else if(tipo==='w'){wn=base>0?base:1;fn=wn/(2*Math.PI);Tn=2*Math.PI/wn;k=m*wn*wn}
- else{wn=Math.sqrt(k/m);fn=wn/(2*Math.PI);Tn=1/fn}
- document.getElementById('rigidez').value=k.toFixed(4);
- const tipoAmort=document.getElementById('tipoAmort').value,valor=numero('valorAmort'),ccr=2*m*wn;let zeta=tipoAmort==='zeta'?valor:ccr>0?valor/ccr:0,c=tipoAmort==='zeta'?zeta*ccr:valor;
- if(zeta<0)zeta=0;
- const discriminante=zeta*zeta-1,b=2*zeta*wn,c2=wn*wn;let raices;
- if(discriminante<0)raices=`s₁,₂ = ${(-zeta*wn).toFixed(4)} ± ${(wn*Math.sqrt(1-zeta*zeta)).toFixed(4)}i`;else{const s1=-zeta*wn+wn*Math.sqrt(discriminante),s2=-zeta*wn-wn*Math.sqrt(discriminante);raices=`s₁ = ${s1.toFixed(4)}, s₂ = ${s2.toFixed(4)}`}
- const q0=numero('q0'),qd0=numero('qd0'),F0=numero('f0'),wf=numero('wf'),tmax=Math.max(.1,numero('tmax')),N=800,t=[],q=[],qd=[];let titulo='',formula='',detalle='';
- if(F0===0){
-  if(zeta===0){titulo='Vibración libre no amortiguada';formula=`${coord}(t) = ${q0.toFixed(4)} cos(${wn.toFixed(3)}t) + ${(qd0/wn).toFixed(4)} sin(${wn.toFixed(3)}t)`;detalle=`Amplitud <strong>A = ${Math.sqrt(q0*q0+(qd0/wn)**2).toFixed(4)} ${unidad}</strong>.`;for(let i=0;i<=N;i++){const ts=i/N*tmax;t.push(ts);q.push(q0*Math.cos(wn*ts)+(qd0/wn)*Math.sin(wn*ts));qd.push(-q0*wn*Math.sin(wn*ts)+qd0*Math.cos(wn*ts))}}
-  else if(zeta<1){const wd=wn*Math.sqrt(1-zeta*zeta),Td=2*Math.PI/wd,B=(qd0+zeta*wn*q0)/wd;titulo='Vibración libre subamortiguada';formula=`${coord}(t) = e⁻${(zeta*wn).toFixed(3)}ᵗ [${q0.toFixed(4)} cos(${wd.toFixed(3)}t) + ${B.toFixed(4)} sin(${wd.toFixed(3)}t)]`;detalle=`ωd = <strong>${wd.toFixed(4)} rad/s</strong> · Td = <strong>${Td.toFixed(4)} s</strong>`;for(let i=0;i<=N;i++){const ts=i/N*tmax,env=Math.exp(-zeta*wn*ts),qt=env*(q0*Math.cos(wd*ts)+B*Math.sin(wd*ts));t.push(ts);q.push(qt);qd.push(-zeta*wn*qt+env*(-q0*wd*Math.sin(wd*ts)+B*wd*Math.cos(wd*ts)))}}
-  else if(Math.abs(zeta-1)<1e-6){const c1=q0,c2=qd0+wn*q0;titulo='Vibración libre críticamente amortiguada';formula=`${coord}(t) = (${c1.toFixed(4)} + ${c2.toFixed(4)}t)e⁻${wn.toFixed(3)}ᵗ`;detalle='El sistema retorna al equilibrio sin oscilar.';for(let i=0;i<=N;i++){const ts=i/N*tmax,env=Math.exp(-wn*ts);t.push(ts);q.push((c1+c2*ts)*env);qd.push((c2-wn*(c1+c2*ts))*env)}}
-  else{const s1=-zeta*wn+wn*Math.sqrt(discriminante),s2=-zeta*wn-wn*Math.sqrt(discriminante),C1=(qd0-s2*q0)/(s1-s2),C2=(s1*q0-qd0)/(s1-s2);titulo='Vibración libre sobreamortiguada';formula=`${coord}(t) = ${C1.toFixed(4)}e^(${s1.toFixed(3)}t) + ${C2.toFixed(4)}e^(${s2.toFixed(3)}t)`;detalle='El sistema retorna lentamente sin oscilar.';for(let i=0;i<=N;i++){const ts=i/N*tmax;t.push(ts);q.push(C1*Math.exp(s1*ts)+C2*Math.exp(s2*ts));qd.push(C1*s1*Math.exp(s1*ts)+C2*s2*Math.exp(s2*ts))}}
- }else{
-  const beta=wf/wn,qst=F0/k;
-  if(zeta===0&&Math.abs(beta-1)<1e-3){titulo='Resonancia pura';formula=`${coord}(t) = (${(qst/2).toFixed(4)})[sin(${wn.toFixed(3)}t) - ${wn.toFixed(3)}t cos(${wn.toFixed(3)}t)] + solución homogénea`;detalle=`Desplazamiento estático ${coord}st = <strong>${qst.toFixed(5)} ${unidad}</strong>. La amplitud crece con el tiempo.`;for(let i=0;i<=N;i++){const ts=i/N*tmax,qp=(qst/2)*(Math.sin(wn*ts)-wn*ts*Math.cos(wn*ts)),qh=q0*Math.cos(wn*ts)+(qd0/wn)*Math.sin(wn*ts);t.push(ts);q.push(qh+qp);qd.push(qd0*Math.cos(wn*ts)-q0*wn*Math.sin(wn*ts)+(qst/2)*(wn*wn*ts*Math.sin(wn*ts)))}}
-  else{const rd=1/Math.sqrt((1-beta*beta)**2+(2*zeta*beta)**2),fase=Math.atan2(2*zeta*beta,1-beta*beta),qp0=qst*rd*Math.sin(-fase),qpd0=qst*rd*wf*Math.cos(-fase);titulo=`Vibración forzada armónica (β = ${beta.toFixed(3)})`;formula=`${coord}p(t) = ${(qst*rd).toFixed(5)} sin(${wf.toFixed(3)}t - ${(fase*180/Math.PI).toFixed(1)}°)`;detalle=`${coord}st = <strong>${qst.toFixed(5)} ${unidad}</strong> · Rd = <strong>${rd.toFixed(4)}</strong> · fase = <strong>${(fase*180/Math.PI).toFixed(1)}°</strong>`;
-   if(zeta<1){const wd=wn*Math.sqrt(1-zeta*zeta),a= q0-qp0,B=(qd0-qpd0+zeta*wn*a)/wd;for(let i=0;i<=N;i++){const ts=i/N*tmax,env=Math.exp(-zeta*wn*ts),qh=env*(a*Math.cos(wd*ts)+B*Math.sin(wd*ts)),qp=qst*rd*Math.sin(wf*ts-fase);t.push(ts);q.push(qh+qp);qd.push(-zeta*wn*qh+env*(-a*wd*Math.sin(wd*ts)+B*wd*Math.cos(wd*ts))+qst*rd*wf*Math.cos(wf*ts-fase))}}
-   else{for(let i=0;i<=N;i++){const ts=i/N*tmax,qp=qst*rd*Math.sin(wf*ts-fase);t.push(ts);q.push(qp);qd.push(qst*rd*wf*Math.cos(wf*ts-fase))}}
-  }
- }
- sim={t,q,qd,modo,tmax};tiempo=0;
- document.getElementById('pasos').innerHTML=`<div class="paso"><h3>Paso 1: Propiedades naturales</h3><div class="formula">ωn = √(${rig}/${iner}) = 2πfn</div><div class="detalle">ωn = <strong>${wn.toFixed(4)} rad/s</strong><br>fn = <strong>${fn.toFixed(4)} Hz</strong><br>Tn = <strong>${Tn.toFixed(4)} s</strong><br>${iner} = <strong>${m.toFixed(2)}</strong> · ${rig} = <strong>${k.toFixed(2)}</strong></div></div><div class="paso amort"><h3>Paso 2: Amortiguamiento</h3><div class="formula">ccr = 2${iner}ωn · ζ = c/ccr</div><div class="detalle">ccr = <strong>${ccr.toFixed(4)}</strong><br>c = <strong>${c.toFixed(4)}</strong><br>ζ = <strong>${zeta.toFixed(4)} (${(zeta*100).toFixed(2)}%)</strong></div></div><div class="paso carac"><h3>Paso 3: Ecuación característica</h3><div class="formula">s² + ${b.toFixed(4)}s + ${c2.toFixed(4)} = 0</div><div class="detalle">Discriminante ζ²−1 = <strong>${discriminante.toFixed(4)}</strong><br>Raíces: <strong>${raices}</strong></div></div><div class="paso resp"><h3>Paso 4: ${titulo}</h3><div class="formula">${formula}</div><div class="detalle">${detalle}</div></div>`;
- graficar(t,q,qd,coord,vel,unidad);
-}
+        <!-- Resumen rápido convertido -->
+        <div class="grid grid-cols-3 gap-1.5 pt-1">
+          <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2 text-center">
+            <div class="text-[10px] text-slate-400">Período Tn</div>
+            <div id="badge-Tn" class="text-xs font-mono font-semibold text-white">1.200 s</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2 text-center">
+            <div class="text-[10px] text-slate-400">Frec. fn</div>
+            <div id="badge-fn" class="text-xs font-mono font-semibold text-sky-400">0.833 Hz</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2 text-center">
+            <div class="text-[10px] text-slate-400">Frec. ωn</div>
+            <div id="badge-wn" class="text-xs font-mono font-semibold text-indigo-400">5.236 rad/s</div>
+          </div>
+        </div>
+      </div>
 
-function graficar(t,q,qd,coord,vel,unidad){if(chartTiempo)chartTiempo.destroy();if(chartFase)chartFase.destroy();const tema={ticks:{color:'#94a3b8'},grid:{color:'#1e293b'}};chartTiempo=new Chart(document.getElementById('grafTiempo'),{type:'line',data:{labels:t.map(x=>x.toFixed(2)),datasets:[{label:`${coord}(t) [${unidad}]`,data:q,borderColor:'#38bdf8',borderWidth:2,pointRadius:0,tension:.1}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{labels:{color:'#f1f5f9'}}},scales:{x:tema,y:tema}}});chartFase=new Chart(document.getElementById('grafFase'),{type:'scatter',data:{datasets:[{label:`${coord} vs ${vel}`,data:q.map((x,i)=>({x,y:qd[i]})),borderColor:'#10b981',backgroundColor:'rgba(16,185,129,.4)',showLine:true,borderWidth:1.5,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{labels:{color:'#f1f5f9'}}},scales:{x:{...tema,title:{display:true,text:coord,color:'#94a3b8'}},y:{...tema,title:{display:true,text:vel,color:'#94a3b8'}}}}})}
-window.onload=()=>{iniciar3D();actualizarEtiquetas();actualizarBase();actualizarAmortiguamiento();calcular()};
-</script>
+      <!-- 3. AMORTIGUAMIENTO -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            3. Amortiguamiento
+          </label>
+          <span id="badge-regimen" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            Subamortiguado
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Ingresar mediante:</label>
+            <select id="tipo-amort" onchange="actualizarInputsAmort()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+              <option value="zeta">Razón ζ (ej. 0.05)</option>
+              <option value="c" id="opt-c">Coeficiente c [N·s/m]</option>
+            </select>
+          </div>
+          <div id="box-zeta">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Razón ζ (0 = libre)</label>
+            <input type="number" id="inp-zeta" step="0.01" min="0" value="0.05" oninput="calcularYActualizar()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-emerald-300 focus:outline-none focus:border-sky-500" />
+          </div>
+          <div id="box-c" class="hidden">
+            <label id="lbl-c" class="block text-xs font-medium text-slate-300 mb-1">Coeficiente c</label>
+            <input type="number" id="inp-c" step="any" min="0" value="523.6" oninput="calcularYActualizar()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-emerald-300 focus:outline-none focus:border-sky-500" />
+          </div>
+        </div>
+
+        <!-- Botones rápidos de régimen de amortiguamiento -->
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="setZetaRapido(0)" class="flex-1 py-1 px-2 text-[11px] rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-30 border border-slate-700">ζ=0 (No amort.)</button>
+          <button onclick="setZetaRapido(0.05)" class="flex-1 py-1 px-2 text-[11px] rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">ζ=0.05 (5%)</button>
+          <button onclick="setZetaRapido(1.0)" class="flex-1 py-1 px-2 text-[11px] rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">ζ=1 (Crítico)</button>
+          <button onclick="setZetaRapido(1.4)" class="flex-1 py-1 px-2 text-[11px] rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">ζ=1.4 (Sobre)</button>
+        </div>
+      </div>
+
+      <!-- 4. CONDICIONES INICIALES Y CARGA EXTERNA -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+          4. Condiciones Iniciales y Carga
+        </label>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label id="lbl-q0" class="block text-xs font-medium text-slate-300 mb-1">Desplaz. u₀ [m]</label>
+            <input type="number" id="inp-q0" step="0.01" value="0.08" oninput="calcularYActualizar()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-sm font-mono text-white focus:outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label id="lbl-qd0" class="block text-xs font-medium text-slate-300 mb-1">Velocidad u'₀ [m/s]</label>
+            <input type="number" id="inp-qd0" step="0.05" value="0.0" oninput="calcularYActualizar()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-sm font-mono text-white focus:outline-none focus:border-sky-500" />
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-800">
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="lbl-carga-titulo" class="text-xs font-medium text-amber-300">Excitación Armónica F(t) = F₀·sin(ωf·t)</span>
+            <span class="text-[10px] text-slate-400">(0 = Libre)</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label id="lbl-F0" class="block text-xs text-slate-400 mb-1">Amplitud F₀ [N]</label>
+              <input type="number" id="inp-F0" step="any" min="0" value="0" oninput="calcularYActualizar()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-sm font-mono text-amber-300 focus:outline-none focus:border-sky-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Frec. ωf [rad/s]</label>
+              <input type="number" id="inp-wf" step="any" min="0" value="5.236" oninput="calcularYActualizar()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-sm font-mono text-amber-300 focus:outline-none focus:border-sky-500" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Duración de simulación t_max [s]</label>
+          <input type="number" id="inp-tmax" step="1" min="1" max="120" value="10" oninput="calcularYActualizar()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500" />
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- COLUMNA DERECHA: VISOR 3D + GRÁFICAS + EXPLICACIÓN PASO A PASO      -->
+    <!-- =================================================================== -->
+    <section class="lg:col-span-8 xl:col-span-9 space-y-4">
+
+      <!-- FILA SUPERIOR: MODELO 3D ANIMADO + GRÁFICA SINCRONIZADA -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+
+        <!-- VISOR 3D INTERACTIVO (7 cols) -->
+        <div class="xl:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl flex flex-col">
+          <!-- Barra superior del visor 3D -->
+          <div class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-200">Modelo Estructural 3D Animado</h2>
+            </div>
+            <!-- Botones de cámara -->
+            <div class="flex items-center gap-1">
+              <button onclick="setCamara3D('iso')" title="Vista Isométrica" class="px-2 py-1 text-[11px] rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Iso</button>
+              <button onclick="setCamara3D('frontal')" title="Vista Frontal" class="px-2 py-1 text-[11px] rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Frontal</button>
+              <button onclick="setCamara3D('superior')" title="Vista Superior" class="px-2 py-1 text-[11px] rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Planta</button>
+              <button id="btn-auto-rotar" onclick="toggleAutoRotar()" title="Rotar cámara 360° automáticamente" class="px-2 py-1 text-[11px] rounded bg-slate-800 hover:bg-sky-600/30 text-sky-300 border border-slate-700 flex items-center gap-1">
+                <i class="fa-solid fa-sync"></i> Girar 3D
+              </button>
+            </div>
+          </div>
+
+          <!-- Canvas 3D con HUD superpuesto -->
+          <div id="contenedor-3d" class="relative w-full h-[340px] sm:h-[380px] bg-slate-950 cursor-grab active:cursor-grabbing">
+            <!-- Telemetría en tiempo real (esquina superior izquierda) -->
+            <div class="absolute top-3 left-3 z-10 bg-slate-900/85 backdrop-blur border border-slate-700/80 rounded-xl px-3 py-2 pointer-events-none space-y-0.5">
+              <div class="text-[11px] font-mono text-slate-400">Tiempo t: <span id="hud-t" class="text-white font-semibold">0.00 s</span></div>
+              <div class="text-[11px] font-mono text-slate-400"><span id="hud-lbl-q">Desplaz. u(t)</span>: <span id="hud-q" class="text-sky-400 font-semibold">0.0000 m</span></div>
+              <div class="text-[11px] font-mono text-slate-400"><span id="hud-lbl-qd">Veloc. u'(t)</span>: <span id="hud-qd" class="text-emerald-400 font-semibold">0.0000 m/s</span></div>
+            </div>
+
+            <!-- Ayuda de controles (esquina inferior derecha) -->
+            <div class="absolute bottom-2.5 right-3 z-10 text-[10px] text-slate-400 bg-slate-950/75 px-2.5 py-1 rounded-lg border border-slate-800 pointer-events-none">
+              <i class="fa-solid fa-computer-mouse mr-1 text-sky-400"></i> Arrastra para rotar • Rueda para zoom
+            </div>
+          </div>
+
+          <!-- Controles de reproducción inferiores -->
+          <div class="px-4 py-2.5 bg-slate-900 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <button id="btn-play-pause" onclick="togglePlay()" class="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow transition">
+                <i id="icon-play-pause" class="fa-solid fa-pause"></i> <span id="txt-play-pause">Pausar</span>
+              </button>
+              <button onclick="reiniciarAnimacion()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition">
+                <i class="fa-solid fa-backward-step mr-1"></i> t = 0
+              </button>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] text-slate-400">Velocidad:</span>
+                <select id="sel-velocidad" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-white">
+                  <option value="0.25">0.25x</option>
+                  <option value="0.5">0.5x</option>
+                  <option value="1" selected>1.0x</option>
+                  <option value="1.5">1.5x</option>
+                  <option value="2">2.0x</option>
+                </select>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] text-slate-400">Escala visual:</span>
+                <input type="range" id="rng-escala" min="0.5" max="4" step="0.1" value="1.5" class="w-20 accent-sky-500 cursor-pointer" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- GRÁFICAS SINCRONIZADAS 2D / ESPACIO DE FASE (5 cols) -->
+        <div class="xl:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl flex flex-col">
+          <div class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-200">Gráficas de Respuesta</h2>
+            <div class="flex gap-1 bg-slate-950 p-0.5 rounded-lg border border-slate-800">
+              <button id="tab-graf-tiempo" onclick="setTabGrafica('tiempo')" class="px-2.5 py-1 text-[11px] font-medium rounded-md bg-sky-600 text-white">
+                Historial Tiempo
+              </button>
+              <button id="tab-graf-fase" onclick="setTabGrafica('fase')" class="px-2.5 py-1 text-[11px] font-medium rounded-md text-slate-400 hover:text-white">
+                Espacio de Fase
+              </button>
+            </div>
+          </div>
+
+          <div class="relative flex-1 p-3 flex items-center justify-center bg-slate-950 min-h-[340px]">
+            <canvas id="canvas-grafica" class="w-full h-full block"></canvas>
+          </div>
+
+          <div class="px-4 py-2 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+            <span id="leyenda-grafica"><span class="inline-block w-2.5 h-0.5 bg-sky-400 mr-1 align-middle"></span> Respuesta u(t) &nbsp; <span class="inline-block w-2.5 h-0.5 bg-rose-400 mr-1 align-middle"></span> Envolvente</span>
+            <span>Punto rojo = instante actual</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- FILA INFERIOR: MEMORIA DE CÁLCULO PASO A PASO -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-800">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+              <i class="fa-solid fa-square-root-variable"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-white">Resolución Analítica Paso a Paso (Fórmulas y Sustitución)</h2>
+              <p class="text-xs text-slate-400">Actualizado automáticamente según los parámetros ingresados</p>
+            </div>
+          </div>
+          <button onclick="copiarResultados()" id="btn-copiar" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 flex items-center gap-1.5 transition">
+            <i class="fa-regular fa-copy"></i> Copiar procedimiento
+          </button>
+        </div>
+
+        <!-- Contenedor donde se inyectan los 4 pasos detallados -->
+        <div id="contenedor-pasos" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Generado dinámicamente por JS -->
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT: MOTOR MATEMÁTICO 1GDL + THREE.JS 3D + GRÁFICAS CANVAS 2D   -->
+  <!-- ===================================================================== -->
+  <script>
+    // -------------------------------------------------------------------------
+    // ESTADO GLOBAL DE LA SIMULACIÓN
+    // -------------------------------------------------------------------------
+    const estado = {
+      modo: 'traslacion', // 'traslacion' | 'rotacion'
+      datos: {
+        m: 1000,
+        k: 27415.57,
+        wn: 5.235987,
+        fn: 0.833333,
+        Tn: 1.2,
+        zeta: 0.05,
+        c: 523.6,
+        ccr: 10471.98,
+        q0: 0.08,
+        qd0: 0.0,
+        F0: 0,
+        wf: 5.236,
+        tmax: 10,
+        wd: 5.229,
+        Td: 1.2015,
+        escenario: '',
+        s1Str: '',
+        s2Str: '',
+        ecuacionStr: '',
+        beta: 0,
+        Rd: 1,
+        qst: 0,
+        thetaFase: 0,
+        esResonancia: false
+      },
+      serieTiempo: {
+        t: [],
+        q: [],
+        qd: [],
+        envPos: [],
+        envNeg: [],
+        maxAbsQ: 0.1,
+        maxAbsQd: 0.1
+      },
+      animacion: {
+        jugando: true,
+        tActual: 0,
+        ultimoFrame: performance.now(),
+        autoRotar: false,
+        tabGrafica: 'tiempo' // 'tiempo' | 'fase'
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // 1. GESTIÓN DE INTERFAZ Y PRESETS
+    // -------------------------------------------------------------------------
+    function setModo(nuevoModo) {
+      estado.modo = nuevoModo;
+      const btnTras = document.getElementById('btn-modo-traslacion');
+      const btnRot = document.getElementById('btn-modo-rotacion');
+
+      if (nuevoModo === 'traslacion') {
+        btnTras.className = "py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition bg-sky-600 text-white shadow";
+        btnRot.className = "py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition text-slate-400 hover:text-white";
+        document.getElementById('opt-mk').textContent = "Masa (m) y Rigidez (k)";
+        document.getElementById('lbl-masa-opcional').innerHTML = 'Masa m [kg] <span class="text-[10px] text-slate-500">(opcional, para hallar k y c)</span>';
+        document.getElementById('lbl-m').textContent = "Masa m [kg]";
+        document.getElementById('lbl-k').textContent = "Rigidez k [N/m]";
+        document.getElementById('opt-c').textContent = "Coeficiente c [N·s/m]";
+        document.getElementById('lbl-c').textContent = "Coef. c [N·s/m]";
+        document.getElementById('lbl-q0').textContent = "Desplaz. u₀ [m]";
+        document.getElementById('lbl-qd0').textContent = "Velocidad u'₀ [m/s]";
+        document.getElementById('lbl-carga-titulo').textContent = "Excitación Armónica F(t) = F₀·sin(ωf·t)";
+        document.getElementById('lbl-F0').textContent = "Amplitud F₀ [N]";
+        document.getElementById('hud-lbl-q').textContent = "Desplaz. u(t)";
+        document.getElementById('hud-lbl-qd').textContent = "Veloc. u'(t)";
+      } else {
+        btnRot.className = "py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition bg-amber-600 text-white shadow";
+        btnTras.className = "py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition text-slate-400 hover:text-white";
+        document.getElementById('opt-mk').textContent = "Inercia (Im) y Rigidez (kθ)";
+        document.getElementById('lbl-masa-opcional').innerHTML = 'Inercia Im [kg·m²] <span class="text-[10px] text-slate-500">(opcional, para hallar kθ y cθ)</span>';
+        document.getElementById('lbl-m').textContent = "Inercia Im [kg·m²]";
+        document.getElementById('lbl-k').textContent = "Rigidez kθ [N·m/rad]";
+        document.getElementById('opt-c').textContent = "Coeficiente cθ [N·m·s/rad]";
+        document.getElementById('lbl-c').textContent = "Coef. cθ [N·m·s/rad]";
+        document.getElementById('lbl-q0').textContent = "Rotación θ₀ [rad]";
+        document.getElementById('lbl-qd0').textContent = "Vel. Ang. θ'₀ [rad/s]";
+        document.getElementById('lbl-carga-titulo').textContent = "Momento Armónico M(t) = M₀·sin(ωf·t)";
+        document.getElementById('lbl-F0').textContent = "Amplitud M₀ [N·m]";
+        document.getElementById('hud-lbl-q').textContent = "Rotación θ(t)";
+        document.getElementById('hud-lbl-qd').textContent = "Vel. Ang. θ'(t)";
+      }
+
+      actualizarVisibilidadModelo3D();
+      calcularYActualizar();
+    }
+
+    function actualizarInputsBase() {
+      const tipo = document.getElementById('tipo-entrada-base').value;
+      const grpFreq = document.getElementById('grupo-frecuencia');
+      const grpMk = document.getElementById('grupo-mk');
+      const lblFreq = document.getElementById('lbl-freq-val');
+
+      if (tipo === 'mk') {
+        grpFreq.classList.add('hidden');
+        grpMk.classList.remove('hidden');
+      } else {
+        grpFreq.classList.remove('hidden');
+        grpMk.classList.add('hidden');
+        if (tipo === 'Tn') lblFreq.textContent = "Período Natural Tn [s]";
+        if (tipo === 'fn') lblFreq.textContent = "Frecuencia Cíclica Natural fn [Hz]";
+        if (tipo === 'wn') lblFreq.textContent = "Frecuencia Circular Natural ωn [rad/s]";
+      }
+      calcularYActualizar();
+    }
+
+    function actualizarInputsAmort() {
+      const tipo = document.getElementById('tipo-amort').value;
+      if (tipo === 'zeta') {
+        document.getElementById('box-zeta').classList.remove('hidden');
+        document.getElementById('box-c').classList.add('hidden');
+      } else {
+        document.getElementById('box-zeta').classList.add('hidden');
+        document.getElementById('box-c').classList.remove('hidden');
+      }
+      calcularYActualizar();
+    }
+
+    function setZetaRapido(val) {
+      document.getElementById('tipo-amort').value = 'zeta';
+      actualizarInputsAmort();
+      document.getElementById('inp-zeta').value = val;
+      calcularYActualizar();
+    }
+
+    function cargarPreset(nombre) {
+      if (nombre === 'cuaderno_12') {
+        setModo('traslacion');
+        document.getElementById('tipo-entrada-base').value = 'Tn';
+        actualizarInputsBase();
+        document.getElementById('inp-freq-val').value = 1.2;
+        document.getElementById('inp-masa-opcional').value = 1000;
+        setZetaRapido(0.05);
+        document.getElementById('inp-q0').value = 0.08;
+        document.getElementById('inp-qd0').value = 0;
+        document.getElementById('inp-F0').value = 0;
+        document.getElementById('inp-tmax').value = 10;
+      } else if (nombre === 'clase_05') {
+        setModo('traslacion');
+        document.getElementById('tipo-entrada-base').value = 'fn';
+        actualizarInputsBase();
+        document.getElementById('inp-freq-val').value = 0.5;
+        document.getElementById('inp-masa-opcional').value = 2000;
+        setZetaRapido(0.04);
+        document.getElementById('inp-q0').value = 0.10;
+        document.getElementById('inp-qd0').value = 0;
+        document.getElementById('inp-F0').value = 0;
+        document.getElementById('inp-tmax').value = 12;
+      } else if (nombre === 'clase_03') {
+        setModo('traslacion');
+        document.getElementById('tipo-entrada-base').value = 'fn';
+        actualizarInputsBase();
+        document.getElementById('inp-freq-val').value = 0.3;
+        document.getElementById('inp-masa-opcional').value = 2000;
+        setZetaRapido(0.04);
+        document.getElementById('inp-q0').value = 0.12;
+        document.getElementById('inp-qd0').value = 0;
+        document.getElementById('inp-F0').value = 0;
+        document.getElementById('inp-tmax').value = 15;
+      } else if (nombre === 'portico_sub') {
+        setModo('traslacion');
+        document.getElementById('tipo-entrada-base').value = 'mk';
+        actualizarInputsBase();
+        document.getElementById('inp-m').value = 5000;
+        document.getElementById('inp-k').value = 200000;
+        document.getElementById('tipo-amort').value = 'c';
+        actualizarInputsAmort();
+        document.getElementById('inp-c').value = 3000;
+        document.getElementById('inp-q0').value = 0.08;
+        document.getElementById('inp-qd0').value = 0.2;
+        document.getElementById('inp-F0').value = 0;
+        document.getElementById('inp-tmax').value = 8;
+      } else if (nombre === 'resonancia') {
+        setModo('traslacion');
+        document.getElementById('tipo-entrada-base').value = 'mk';
+        actualizarInputsBase();
+        document.getElementById('inp-m').value = 1000;
+        document.getElementById('inp-k').value = 40000;
+        setZetaRapido(0.0);
+        document.getElementById('inp-q0').value = 0.0;
+        document.getElementById('inp-qd0').value = 0.0;
+        document.getElementById('inp-F0').value = 800;
+        document.getElementById('inp-wf').value = 6.3246;
+        document.getElementById('inp-tmax').value = 8;
+      } else if (nombre === 'rotacion') {
+        setModo('rotacion');
+        document.getElementById('tipo-entrada-base').value = 'mk';
+        actualizarInputsBase();
+        document.getElementById('inp-m').value = 1200;
+        document.getElementById('inp-k').value = 48000;
+        setZetaRapido(0.06);
+        document.getElementById('inp-q0').value = 0.25;
+        document.getElementById('inp-qd0').value = 0.0;
+        document.getElementById('inp-F0').value = 0;
+        document.getElementById('inp-tmax').value = 8;
+      }
+      reiniciarAnimacion();
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. MOTOR MATEMÁTICO DE DINÁMICA ESTRUCTURAL 1GDL
+    // -------------------------------------------------------------------------
+    function calcularYActualizar() {
+      const tipoBase = document.getElementById('tipo-entrada-base').value;
+      let m = 1000, k = 10000, wn = 1, fn = 1, Tn = 1;
+
+      if (tipoBase === 'mk') {
+        m = Math.max(1e-6, parseFloat(document.getElementById('inp-m').value) || 1000);
+        k = Math.max(1e-6, parseFloat(document.getElementById('inp-k').value) || 10000);
+        wn = Math.sqrt(k / m);
+        fn = wn / (2 * Math.PI);
+        Tn = 1.0 / fn;
+      } else {
+        const val = Math.max(1e-6, parseFloat(document.getElementById('inp-freq-val').value) || 1.0);
+        m = Math.max(1e-6, parseFloat(document.getElementById('inp-masa-opcional').value) || 1000);
+        if (tipoBase === 'Tn') {
+          Tn = val;
+          fn = 1.0 / Tn;
+          wn = 2 * Math.PI * fn;
+        } else if (tipoBase === 'fn') {
+          fn = val;
+          Tn = 1.0 / fn;
+          wn = 2 * Math.PI * fn;
+        } else if (tipoBase === 'wn') {
+          wn = val;
+          fn = wn / (2 * Math.PI);
+          Tn = 1.0 / fn;
+        }
+        k = m * wn * wn;
+      }
+
+      // Amortiguamiento
+      const tipoAmort = document.getElementById('tipo-amort').value;
+      const ccr = 2 * m * wn;
+      let zeta = 0, c = 0;
+      if (tipoAmort === 'zeta') {
+        zeta = Math.max(0, parseFloat(document.getElementById('inp-zeta').value) || 0);
+        c = zeta * ccr;
+      } else {
+        c = Math.max(0, parseFloat(document.getElementById('inp-c').value) || 0);
+        zeta = c / ccr;
+      }
+
+      // Condiciones iniciales y carga
+      const q0 = parseFloat(document.getElementById('inp-q0').value) || 0;
+      const qd0 = parseFloat(document.getElementById('inp-qd0').value) || 0;
+      const F0 = Math.max(0, parseFloat(document.getElementById('inp-F0').value) || 0);
+      const wf = Math.max(0, parseFloat(document.getElementById('inp-wf').value) || 0);
+      const tmax = Math.max(1, Math.min(120, parseFloat(document.getElementById('inp-tmax').value) || 10));
+
+      // Raíces de ecuación característica: s^2 + 2*zeta*wn*s + wn^2 = 0
+      const disc = zeta * zeta - 1.0;
+      let s1Str = '', s2Str = '', s1Real = 0, s2Real = 0;
+      if (disc < -1e-9) {
+        const re = -zeta * wn;
+        const im = wn * Math.sqrt(1 - zeta * zeta);
+        s1Str = `${re.toFixed(3)} + ${im.toFixed(3)}i`;
+        s2Str = `${re.toFixed(3)} - ${im.toFixed(3)}i`;
+      } else if (Math.abs(disc) <= 1e-9) {
+        s1Real = -wn;
+        s2Real = -wn;
+        s1Str = `${s1Real.toFixed(3)}`;
+        s2Str = `${s2Real.toFixed(3)} (raíz doble)`;
+      } else {
+        s1Real = -zeta * wn + wn * Math.sqrt(disc);
+        s2Real = -zeta * wn - wn * Math.sqrt(disc);
+        s1Str = `${s1Real.toFixed(3)}`;
+        s2Str = `${s2Real.toFixed(3)}`;
+      }
+
+      // Generar serie de tiempo N = 1200 puntos
+      const N = 1200;
+      const tArr = new Array(N);
+      const qArr = new Array(N);
+      const qdArr = new Array(N);
+      const envPos = new Array(N);
+      const envNeg = new Array(N);
+
+      const esRot = (estado.modo === 'rotacion');
+      const simQ = esRot ? 'θ' : 'u';
+      const simQd = esRot ? "θ'" : "u'";
+
+      let wd = wn * Math.sqrt(Math.max(0, 1 - zeta * zeta));
+      let Td = wd > 0 ? (2 * Math.PI / wd) : Infinity;
+      let escenario = '';
+      let ecuacionStr = '';
+      let beta = wf / wn;
+      let Rd = 1;
+      let qst = F0 / k;
+      let thetaFase = 0;
+      let esResonancia = false;
+
+      if (F0 === 0) {
+        // VIBRACIÓN LIBRE
+        if (zeta === 0) {
+          escenario = 'Vibración Libre No Amortiguada (ζ = 0)';
+          const B = qd0 / wn;
+          ecuacionStr = `${simQ}(t) = ${q0.toFixed(4)}·cos(${wn.toFixed(3)}t) + (${B.toFixed(4)})·sin(${wn.toFixed(3)}t)`;
+          for (let i = 0; i < N; i++) {
+            const t = (i / (N - 1)) * tmax;
+            tArr[i] = t;
+            qArr[i] = q0 * Math.cos(wn * t) + B * Math.sin(wn * t);
+            qdArr[i] = -q0 * wn * Math.sin(wn * t) + qd0 * Math.cos(wn * t);
+            envPos[i] = null;
+            envNeg[i] = null;
+          }
+        } else if (zeta > 0 && zeta < 1) {
+          escenario = 'Vibración Libre Subamortiguada (0 < ζ < 1)';
+          const B = (qd0 + zeta * wn * q0) / wd;
+          const Aenv = Math.sqrt(q0 * q0 + B * B);
+          ecuacionStr = `${simQ}(t) = e^(-${(zeta * wn).toFixed(3)}t) · [${q0.toFixed(4)}·cos(${wd.toFixed(3)}t) + (${B.toFixed(4)})·sin(${wd.toFixed(3)}t)]`;
+          for (let i = 0; i < N; i++) {
+            const t = (i / (N - 1)) * tmax;
+            const env = Math.exp(-zeta * wn * t);
+            const qVal = env * (q0 * Math.cos(wd * t) + B * Math.sin(wd * t));
+            const qdVal = (-zeta * wn * qVal) + env * (-q0 * wd * Math.sin(wd * t) + B * wd * Math.cos(wd * t));
+            tArr[i] = t;
+            qArr[i] = qVal;
+            qdArr[i] = qdVal;
+            envPos[i] = Aenv * env;
+            envNeg[i] = -Aenv * env;
+          }
+        } else if (Math.abs(zeta - 1.0) <= 1e-6) {
+          escenario = 'Vibración Libre Críticamente Amortiguada (ζ = 1)';
+          const C2 = qd0 + wn * q0;
+          ecuacionStr = `${simQ}(t) = [${q0.toFixed(4)} + (${C2.toFixed(4)})·t] · e^(-${wn.toFixed(3)}t)`;
+          for (let i = 0; i < N; i++) {
+            const t = (i / (N - 1)) * tmax;
+            const env = Math.exp(-wn * t);
+            tArr[i] = t;
+            qArr[i] = (q0 + C2 * t) * env;
+            qdArr[i] = (C2 - wn * (q0 + C2 * t)) * env;
+            envPos[i] = null;
+            envNeg[i] = null;
+          }
+        } else {
+          escenario = 'Vibración Libre Sobreamortiguada (ζ > 1)';
+          const C1 = (qd0 - s2Real * q0) / (s1Real - s2Real);
+          const C2 = (s1Real * q0 - qd0) / (s1Real - s2Real);
+          ecuacionStr = `${simQ}(t) = (${C1.toFixed(4)})·e^(${s1Real.toFixed(3)}t) + (${C2.toFixed(4)})·e^(${s2Real.toFixed(3)}t)`;
+          for (let i = 0; i < N; i++) {
+            const t = (i / (N - 1)) * tmax;
+            tArr[i] = t;
+            qArr[i] = C1 * Math.exp(s1Real * t) + C2 * Math.exp(s2Real * t);
+            qdArr[i] = C1 * s1Real * Math.exp(s1Real * t) + C2 * s2Real * Math.exp(s2Real * t);
+            envPos[i] = null;
+            envNeg[i] = null;
+          }
+        }
+      } else {
+        // VIBRACIÓN FORZADA ARMÓNICA
+        if (zeta === 0 && Math.abs(beta - 1.0) < 0.015) {
+          esResonancia = true;
+          escenario = 'Vibración Forzada en RESONANCIA PURA (β ≈ 1, ζ = 0)';
+          ecuacionStr = `${simQ}(t) = (${(qst / 2).toFixed(5)})·[sin(${wn.toFixed(2)}t) - ${wn.toFixed(2)}t·cos(${wn.toFixed(2)}t)] + ${simQ}_libre(t)`;
+          for (let i = 0; i < N; i++) {
+            const t = (i / (N - 1)) * tmax;
+            const qp = (qst / 2) * (Math.sin(wn * t) - wn * t * Math.cos(wn * t));
+            const qh = q0 * Math.cos(wn * t) + (qd0 / wn) * Math.sin(wn * t);
+            tArr[i] = t;
+            qArr[i] = qh + qp;
+            qdArr[i] = (qst / 2) * (wn * wn * t * Math.sin(wn * t)) - q0 * wn * Math.sin(wn * t) + qd0 * Math.cos(wn * t);
+            envPos[i] = (qst / 2) * wn * t + Math.hypot(q0, qd0 / wn);
+            envNeg[i] = -envPos[i];
+          }
+        } else {
+          Rd = 1.0 / Math.sqrt(Math.pow(1 - beta * beta, 2) + Math.pow(2 * zeta * beta, 2));
+          thetaFase = Math.atan2(2 * zeta * beta, 1 - beta * beta);
+          escenario = Math.abs(beta - 1.0) < 0.05
+            ? `Vibración Forzada cerca de Resonancia (β = ${beta.toFixed(3)}, Rd = ${Rd.toFixed(2)})`
+            : `Vibración Forzada Armónica (β = ${beta.toFixed(3)}, ζ = ${zeta.toFixed(3)})`;
+
+          const ampEst = qst * Rd;
+          ecuacionStr = `${simQ}(t) = ${simQ}_transitoria(t) + (${ampEst.toFixed(5)})·sin(${wf.toFixed(3)}t - ${(thetaFase * 180 / Math.PI).toFixed(1)}°)`;
+
+          const q0h = q0 - ampEst * Math.sin(-thetaFase);
+          const qd0h = qd0 - ampEst * wf * Math.cos(-thetaFase);
+
+          for (let i = 0; i < N; i++) {
+            const t = (i / (N - 1)) * tmax;
+            const qp = ampEst * Math.sin(wf * t - thetaFase);
+            const qdp = ampEst * wf * Math.cos(wf * t - thetaFase);
+            let qh = 0, qdh = 0;
+            if (zeta < 1) {
+              const B = (qd0h + zeta * wn * q0h) / wd;
+              const env = Math.exp(-zeta * wn * t);
+              qh = env * (q0h * Math.cos(wd * t) + B * Math.sin(wd * t));
+              qdh = (-zeta * wn * qh) + env * (-q0h * wd * Math.sin(wd * t) + B * wd * Math.cos(wd * t));
+            }
+            tArr[i] = t;
+            qArr[i] = qh + qp;
+            qdArr[i] = qdh + qdp;
+            envPos[i] = null;
+            envNeg[i] = null;
+          }
+        }
+      }
+
+      // Calcular máximos para normalizar gráficas
+      let maxQ = 1e-6, maxQd = 1e-6;
+      for (let i = 0; i < N; i++) {
+        if (Math.abs(qArr[i]) > maxQ) maxQ = Math.abs(qArr[i]);
+        if (Math.abs(qdArr[i]) > maxQd) maxQd = Math.abs(qdArr[i]);
+      }
+
+      estado.datos = {
+        m, k, wn, fn, Tn, zeta, c, ccr, q0, qd0, F0, wf, tmax,
+        wd, Td, escenario, s1Str, s2Str, ecuacionStr, beta, Rd, qst, thetaFase, esResonancia
+      };
+      estado.serieTiempo = { t: tArr, q: qArr, qd: qdArr, envPos, envNeg, maxAbsQ: maxQ, maxAbsQd: maxQd };
+
+      // Actualizar badges de la barra lateral
+      document.getElementById('badge-Tn').textContent = `${Tn.toFixed(3)} s`;
+      document.getElementById('badge-fn').textContent = `${fn.toFixed(3)} Hz`;
+      document.getElementById('badge-wn').textContent = `${wn.toFixed(3)} rad/s`;
+
+      const badgeReg = document.getElementById('badge-regimen');
+      if (esResonancia) {
+        badgeReg.textContent = "RESONANCIA";
+        badgeReg.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse";
+      } else if (zeta === 0) {
+        badgeReg.textContent = "No Amortiguado";
+        badgeReg.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30";
+      } else if (zeta < 1) {
+        badgeReg.textContent = `Subamortiguado (${(zeta * 100).toFixed(1)}%)`;
+        badgeReg.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+      } else if (Math.abs(zeta - 1) <= 1e-6) {
+        badgeReg.textContent = "Crítico (ζ=1)";
+        badgeReg.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
+      } else {
+        badgeReg.textContent = "Sobreamortiguado";
+        badgeReg.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30";
+      }
+
+      renderizarPasosExplicacion();
+      dibujarGrafica2D();
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. GENERACIÓN DE MEMORIA DE CÁLCULO PASO A PASO
+    // -------------------------------------------------------------------------
+    function renderizarPasosExplicacion() {
+      const d = estado.datos;
+      const esRot = (estado.modo === 'rotacion');
+      const symM = esRot ? 'Im' : 'm';
+      const symK = esRot ? 'kθ' : 'k';
+      const symC = esRot ? 'cθ' : 'c';
+      const symF = esRot ? 'M₀' : 'F₀';
+      const symQ = esRot ? 'θ' : 'u';
+      const unM = esRot ? 'kg·m²' : 'kg';
+      const unK = esRot ? 'N·m/rad' : 'N/m';
+      const unC = esRot ? 'N·m·s/rad' : 'N·s/m';
+      const unQ = esRot ? 'rad' : 'm';
+      const unF = esRot ? 'N·m' : 'N';
+
+      const html = `
+        <!-- PASO 1 -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2">
+          <div class="flex items-center gap-2 text-sky-400 font-semibold text-xs uppercase tracking-wider">
+            <span class="w-5 h-5 rounded-full bg-sky-500/20 flex items-center justify-center text-[11px]">1</span>
+            Propiedades Dinámicas Fundamentales
+          </div>
+          <div class="text-xs text-slate-300 space-y-1.5 font-math leading-relaxed">
+            <p><span class="text-slate-400">• Frecuencia circular (ωn):</span><br>
+               ωn = √(${symK}/${symM}) = 2π·fn = 2π/Tn = <span class="text-sky-300 font-bold">${d.wn.toFixed(4)} rad/s</span></p>
+            <p><span class="text-slate-400">• Frecuencia cíclica (fn):</span><br>
+               fn = ωn / (2π) = 1 / Tn = <span class="text-sky-300 font-bold">${d.fn.toFixed(4)} Hz</span></p>
+            <p><span class="text-slate-400">• Período natural (Tn):</span><br>
+               Tn = 1 / fn = 2π / ωn = <span class="text-sky-300 font-bold">${d.Tn.toFixed(4)} s</span></p>
+            <p class="text-[11px] text-slate-400 pt-1 border-t border-slate-800/80">
+              ${symM} = ${d.m.toFixed(2)} ${unM} &nbsp;|&nbsp; ${symK} = ${d.k.toFixed(2)} ${unK}
+            </p>
+          </div>
+        </div>
+
+        <!-- PASO 2 -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2">
+          <div class="flex items-center gap-2 text-emerald-400 font-semibold text-xs uppercase tracking-wider">
+            <span class="w-5 h-5 rounded-full bg-emerald-500/20 flex items-center justify-center text-[11px]">2</span>
+            Parámetros de Amortiguamiento
+          </div>
+          <div class="text-xs text-slate-300 space-y-1.5 font-math leading-relaxed">
+            <p><span class="text-slate-400">• Amortiguamiento crítico (${symC},cr):</span><br>
+               ${symC},cr = 2·${symM}·ωn = 2·(${d.m.toFixed(1)})·(${d.wn.toFixed(3)}) = <span class="text-emerald-300 font-bold">${d.ccr.toFixed(2)} ${unC}</span></p>
+            <p><span class="text-slate-400">• Razón y Coeficiente (${symC}):</span><br>
+               ζ = ${symC} / ${symC},cr = <span class="text-emerald-300 font-bold">${d.zeta.toFixed(4)} (${(d.zeta * 100).toFixed(2)}%)</span> &nbsp;⇒&nbsp; ${symC} = ${d.c.toFixed(2)} ${unC}</p>
+            <p><span class="text-slate-400">• Relación ${symC}/${symM}:</span><br>
+               ${symC}/${symM} = 2·ζ·ωn = 2·(${d.zeta.toFixed(3)})·(${d.wn.toFixed(3)}) = <span class="text-emerald-300 font-bold">${(2 * d.zeta * d.wn).toFixed(4)} s⁻¹</span></p>
+          </div>
+        </div>
+
+        <!-- PASO 3 -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2">
+          <div class="flex items-center gap-2 text-indigo-400 font-semibold text-xs uppercase tracking-wider">
+            <span class="w-5 h-5 rounded-full bg-indigo-500/20 flex items-center justify-center text-[11px]">3</span>
+            Ecuación Característica y Raíces
+          </div>
+          <div class="text-xs text-slate-300 space-y-1.5 font-math leading-relaxed">
+            <p><span class="text-slate-400">• Forma general:</span> s² + 2·ζ·ωn·s + ωn² = 0</p>
+            <p><span class="text-slate-400">• Sustituyendo valores:</span><br>
+               <span class="text-indigo-300 font-bold">s² + ${(2 * d.zeta * d.wn).toFixed(4)}s + ${(d.wn * d.wn).toFixed(4)} = 0</span></p>
+            <p><span class="text-slate-400">• Raíces características (s₁, s₂):</span><br>
+               s₁ = <span class="text-white">${d.s1Str}</span><br>
+               s₂ = <span class="text-white">${d.s2Str}</span></p>
+          </div>
+        </div>
+
+        <!-- PASO 4 -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2">
+          <div class="flex items-center gap-2 text-amber-400 font-semibold text-xs uppercase tracking-wider">
+            <span class="w-5 h-5 rounded-full bg-amber-500/20 flex items-center justify-center text-[11px]">4</span>
+            Escenario y Ecuación de Respuesta ${symQ}(t)
+          </div>
+          <div class="text-xs text-slate-300 space-y-1.5 font-math leading-relaxed">
+            <p><span class="text-slate-400">• Régimen detectado:</span> <span class="text-amber-300 font-semibold">${d.escenario}</span></p>
+            ${(d.F0 === 0 && d.zeta > 0 && d.zeta < 1) ? `
+              <p><span class="text-slate-400">• Frecuencia y Período amortiguados:</span><br>
+                 ωd = ωn·√(1 - ζ²) = <span class="text-white">${d.wd.toFixed(4)} rad/s</span> &nbsp;|&nbsp; Td = 2π/ωd = <span class="text-white">${d.Td.toFixed(4)} s</span></p>
+            ` : ''}
+            ${(d.F0 > 0) ? `
+              <p><span class="text-slate-400">• Parámetros de carga armónica (${symF} = ${d.F0} ${unF}):</span><br>
+                 ${symQ}_st = ${symF}/${symK} = <span class="text-white">${d.qst.toFixed(5)} ${unQ}</span> &nbsp;|&nbsp; β = ωf/ωn = <span class="text-white">${d.beta.toFixed(3)}</span> ${!d.esResonancia ? `| Rd = <span class="text-amber-300 font-bold">${d.Rd.toFixed(3)}</span>` : ''}</p>
+            ` : ''}
+            <div class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-sky-300 break-words">
+              ${d.ecuacionStr}
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('contenedor-pasos').innerHTML = html;
+    }
+
+    function copiarResultados() {
+      const d = estado.datos;
+      const texto = `DINÁMICA ESTRUCTURAL 1GDL (${estado.modo.toUpperCase()})
+1. Propiedades: Tn = ${d.Tn.toFixed(4)} s | fn = ${d.fn.toFixed(4)} Hz | ωn = ${d.wn.toFixed(4)} rad/s | m = ${d.m.toFixed(2)} | k = ${d.k.toFixed(2)}
+2. Amortiguamiento: ζ = ${d.zeta.toFixed(4)} | c_cr = ${d.ccr.toFixed(2)} | c = ${d.c.toFixed(2)}
+3. Ecuación Característica: s² + ${(2 * d.zeta * d.wn).toFixed(4)}s + ${(d.wn * d.wn).toFixed(4)} = 0 -> s1 = ${d.s1Str}, s2 = ${d.s2Str}
+4. Respuesta (${d.escenario}): ${d.ecuacionStr}`;
+
+      const temp = document.createElement('textarea');
+      temp.value = texto;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+
+      const btn = document.getElementById('btn-copiar');
+      btn.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i> ¡Copiado!';
+      setTimeout(() => {
+        btn.innerHTML = '<i class="fa-regular fa-copy"></i> Copiar procedimiento';
+      }, 2000);
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. GRÁFICA 2D INTERACTIVA (HISTORIAL EN EL TIEMPO Y ESPACIO DE FASE)
+    // -------------------------------------------------------------------------
+    function setTabGrafica(tab) {
+      estado.animacion.tabGrafica = tab;
+      const btnT = document.getElementById('tab-graf-tiempo');
+      const btnF = document.getElementById('tab-graf-fase');
+      const ley = document.getElementById('leyenda-grafica');
+
+      if (tab === 'tiempo') {
+        btnT.className = "px-2.5 py-1 text-[11px] font-medium rounded-md bg-sky-600 text-white";
+        btnF.className = "px-2.5 py-1 text-[11px] font-medium rounded-md text-slate-400 hover:text-white";
+        ley.innerHTML = '<span class="inline-block w-2.5 h-0.5 bg-sky-400 mr-1 align-middle"></span> Respuesta &nbsp; <span class="inline-block w-2.5 h-0.5 bg-rose-400 mr-1 align-middle"></span> Envolvente';
+      } else {
+        btnF.className = "px-2.5 py-1 text-[11px] font-medium rounded-md bg-sky-600 text-white";
+        btnT.className = "px-2.5 py-1 text-[11px] font-medium rounded-md text-slate-400 hover:text-white";
+        ley.innerHTML = '<span class="inline-block w-2.5 h-0.5 bg-emerald-400 mr-1 align-middle"></span> Trayectoria de Fase (Desplazamiento vs Velocidad)';
+      }
+      dibujarGrafica2D();
+    }
+
+    function dibujarGrafica2D() {
+      const canvas = document.getElementById('canvas-grafica');
+      const parent = canvas.parentElement;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = parent.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      const padL = 48, padR = 18, padT = 20, padB = 32;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      ctx.clearRect(0, 0, W, H);
+
+      const { t, q, qd, envPos, envNeg, maxAbsQ, maxAbsQd } = estado.serieTiempo;
+      if (t.length === 0) return;
+
+      const esRot = (estado.modo === 'rotacion');
+      const simQ = esRot ? 'θ [rad]' : 'u [m]';
+      const simQd = esRot ? "θ' [rad/s]" : "u' [m/s]";
+
+      // Cuadrícula de fondo
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (i / 4) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+      }
+      for (let i = 0; i <= 5; i++) {
+        const x = padL + (i / 5) * plotW;
+        ctx.beginPath();
+        ctx.moveTo(x, padT);
+        ctx.lineTo(x, padT + plotH);
+        ctx.stroke();
+      }
+
+      // Índice actual en el tiempo
+      const fracT = Math.min(1, Math.max(0, estado.animacion.tActual / estado.datos.tmax));
+      const idxActual = Math.min(t.length - 1, Math.floor(fracT * (t.length - 1)));
+
+      if (estado.animacion.tabGrafica === 'tiempo') {
+        const yZero = padT + plotH / 2;
+        const yMax = maxAbsQ * 1.15;
+
+        // Eje central Y = 0
+        ctx.strokeStyle = '#475569';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(padL, yZero);
+        ctx.lineTo(padL + plotW, yZero);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Envolvente si existe
+        if (envPos[0] !== null) {
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          for (let i = 0; i < t.length; i++) {
+            const x = padL + (t[i] / estado.datos.tmax) * plotW;
+            const y = yZero - (envPos[i] / yMax) * (plotH / 2);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          ctx.beginPath();
+          for (let i = 0; i < t.length; i++) {
+            const x = padL + (t[i] / estado.datos.tmax) * plotW;
+            const y = yZero - (envNeg[i] / yMax) * (plotH / 2);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Curva principal u(t) o theta(t)
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < t.length; i++) {
+          const x = padL + (t[i] / estado.datos.tmax) * plotW;
+          const y = yZero - (q[i] / yMax) * (plotH / 2);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Línea vertical y marcador del instante actual
+        const xCur = padL + (t[idxActual] / estado.datos.tmax) * plotW;
+        const yCur = yZero - (q[idxActual] / yMax) * (plotH / 2);
+
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.5)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(xCur, padT);
+        ctx.lineTo(xCur, padT + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(xCur, yCur, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Etiquetas de ejes
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px JetBrains Mono, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`+${yMax.toFixed(3)}`, padL - 6, padT + 8);
+        ctx.fillText('0', padL - 6, yZero + 3);
+        ctx.fillText(`-${yMax.toFixed(3)}`, padL - 6, padT + plotH);
+
+        ctx.textAlign = 'center';
+        ctx.fillText('0s', padL, H - 10);
+        ctx.fillText(`${(estado.datos.tmax / 2).toFixed(1)}s`, padL + plotW / 2, H - 10);
+        ctx.fillText(`${estado.datos.tmax.toFixed(1)}s`, padL + plotW, H - 10);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText(simQ, padL + 22, padT + 12);
+
+      } else {
+        // ESPACIO DE FASE: q vs q'
+        const xZero = padL + plotW / 2;
+        const yZero = padT + plotH / 2;
+        const xMax = maxAbsQ * 1.15;
+        const yMax = maxAbsQd * 1.15;
+
+        // Ejes centrales
+        ctx.strokeStyle = '#475569';
+        ctx.beginPath();
+        ctx.moveTo(padL, yZero);
+        ctx.lineTo(padL + plotW, yZero);
+        ctx.moveTo(xZero, padT);
+        ctx.lineTo(xZero, padT + plotH);
+        ctx.stroke();
+
+        // Trayectoria completa tenue
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.25)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let i = 0; i < t.length; i++) {
+          const x = xZero + (q[i] / xMax) * (plotW / 2);
+          const y = yZero - (qd[i] / yMax) * (plotH / 2);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Trayectoria recorrida hasta tActual brillante
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let i = 0; i <= idxActual; i++) {
+          const x = xZero + (q[i] / xMax) * (plotW / 2);
+          const y = yZero - (qd[i] / yMax) * (plotH / 2);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Punto actual
+        const xCur = xZero + (q[idxActual] / xMax) * (plotW / 2);
+        const yCur = yZero - (qd[idxActual] / yMax) * (plotH / 2);
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(xCur, yCur, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Etiquetas
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px JetBrains Mono, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(simQd, xZero + 6, padT + 12);
+        ctx.textAlign = 'right';
+        ctx.fillText(simQ, padL + plotW - 4, yZero - 6);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. ESCENA 3D INTERACTIVA CON THREE.JS (PÓRTICO TRASLACIONAL Y ROTACIONAL)
+    // -------------------------------------------------------------------------
+    let scene, camera, renderer, controls;
+    let grupoTraslacion, grupoRotacion;
+    let losaSuperior, colIzq, colDer, flechaFuerza, bloqueRotacional;
+
+    function iniciarThreeJS() {
+      const container = document.getElementById('contenedor-3d');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x090d16);
+      scene.fog = new THREE.FogExp2(0x090d16, 0.035);
+
+      camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+      camera.position.set(6.5, 4.8, 8.5);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.target.set(0, 2.0, 0);
+
+      // Luces
+      const ambLight = new THREE.AmbientLight(0xffffff, 0.55);
+      scene.add(ambLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+      dirLight.position.set(8, 14, 10);
+      dirLight.castShadow = true;
+      scene.add(dirLight);
+
+      const pointLight = new THREE.PointLight(0x38bdf8, 0.6, 20);
+      pointLight.position.set(-5, 6, 5);
+      scene.add(pointLight);
+
+      // Rejilla de suelo y base de cimentación
+      const grid = new THREE.GridHelper(16, 16, 0x334155, 0x1e293b);
+      scene.add(grid);
+
+      const baseGeo = new THREE.BoxGeometry(6.5, 0.35, 3.6);
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7, metalness: 0.2 });
+      const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+      baseMesh.position.y = 0.175;
+      baseMesh.receiveShadow = true;
+      scene.add(baseMesh);
+
+      // --- A) GRUPO TRASLACIÓN (PÓRTICO 1GDL CON COLUMNAS FLEXIBLES Y LOSA) ---
+      grupoTraslacion = new THREE.Group();
+      scene.add(grupoTraslacion);
+
+      // Zapatas de empotramiento
+      const zapataGeo = new THREE.BoxGeometry(0.7, 0.25, 2.4);
+      const zapataMat = new THREE.MeshStandardMaterial({ color: 0x475569 });
+      const zapIzq = new THREE.Mesh(zapataGeo, zapataMat);
+      zapIzq.position.set(-2.0, 0.45, 0);
+      const zapDer = new THREE.Mesh(zapataGeo, zapataMat);
+      zapDer.position.set(2.0, 0.45, 0);
+      grupoTraslacion.add(zapIzq, zapDer);
+
+      // Columnas deformables (malla de segmentos verticales para curvarlas)
+      const colMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.4 });
+      const colGeoIzq = new THREE.CylinderGeometry(0.14, 0.14, 3.2, 16, 24);
+      const colGeoDer = new THREE.CylinderGeometry(0.14, 0.14, 3.2, 16, 24);
+      colIzq = new THREE.Mesh(colGeoIzq, colMat);
+      colDer = new THREE.Mesh(colGeoDer, colMat);
+      colIzq.position.set(-2.0, 2.15, 0);
+      colDer.position.set(2.0, 2.15, 0);
+      grupoTraslacion.add(colIzq, colDer);
+
+      // Losa superior / Masa concentrada
+      const losaGeo = new THREE.BoxGeometry(4.8, 0.45, 2.5);
+      const losaMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25, metalness: 0.5 });
+      losaSuperior = new THREE.Mesh(losaGeo, losaMat);
+      losaSuperior.position.set(0, 3.95, 0);
+      losaSuperior.castShadow = true;
+
+      // Bloque de masa encima de la losa
+      const masaGeo = new THREE.BoxGeometry(1.6, 0.55, 1.4);
+      const masaMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.3, metalness: 0.4 });
+      const masaBloque = new THREE.Mesh(masaGeo, masaMat);
+      masaBloque.position.set(0, 0.48, 0);
+      losaSuperior.add(masaBloque);
+
+      // Vector de fuerza externa F(t)
+      flechaFuerza = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(-3.6, 0, 0), 1.2, 0xf43f5e, 0.35, 0.22);
+      losaSuperior.add(flechaFuerza);
+
+      grupoTraslacion.add(losaSuperior);
+
+      // --- B) GRUPO ROTACIÓN (CUERPO RÍGIDO CON CABECEO / ROTACIÓN θ(t)) ---
+      grupoRotacion = new THREE.Group();
+      grupoRotacion.visible = false;
+      scene.add(grupoRotacion);
+
+      // Pedestal articulado central
+      const pedGeo = new THREE.CylinderGeometry(0.25, 0.45, 1.6, 20);
+      const pedMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5 });
+      const pedestal = new THREE.Mesh(pedGeo, pedMat);
+      pedestal.position.set(0, 1.1, 0);
+      grupoRotacion.add(pedestal);
+
+      // Resortes laterales visuales
+      const resMat = new THREE.MeshStandardMaterial({ color: 0x10b981, wireframe: true });
+      const resIzq = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.4, 10, 8), resMat);
+      resIzq.position.set(-1.8, 1.0, 0);
+      const resDer = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.4, 10, 8), resMat);
+      resDer.position.set(1.8, 1.0, 0);
+      grupoRotacion.add(resIzq, resDer);
+
+      // Pivote rotacional + viga/losa rígida que gira theta(t)
+      bloqueRotacional = new THREE.Group();
+      bloqueRotacional.position.set(0, 1.9, 0);
+
+      const vigaRotGeo = new THREE.BoxGeometry(5.0, 0.4, 2.2);
+      const vigaRotMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.4 });
+      const vigaRot = new THREE.Mesh(vigaRotGeo, vigaRotMat);
+      bloqueRotacional.add(vigaRot);
+
+      const mastilGeo = new THREE.CylinderGeometry(0.12, 0.12, 2.2, 16);
+      const mastil = new THREE.Mesh(mastilGeo, new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+      mastil.position.set(0, 1.2, 0);
+      bloqueRotacional.add(mastil);
+
+      const esferaTop = new THREE.Mesh(new THREE.SphereGeometry(0.35, 20, 20), new THREE.MeshStandardMaterial({ color: 0xf43f5e }));
+      esferaTop.position.set(0, 2.3, 0);
+      bloqueRotacional.add(esferaTop);
+
+      grupoRotacion.add(bloqueRotacional);
+
+      window.addEventListener('resize', onResize);
+    }
+
+    function actualizarVisibilidadModelo3D() {
+      if (!grupoTraslacion || !grupoRotacion) return;
+      const esRot = (estado.modo === 'rotacion');
+      grupoTraslacion.visible = !esRot;
+      grupoRotacion.visible = esRot;
+    }
+
+    // Deformación cúbica realista de columnas doblemente empotradas: y(s) = u * (3s^2 - 2s^3)
+    function deformarColumna(mesh, xBase, desplazamientoU) {
+      const pos = mesh.geometry.attributes.position;
+      const H = 3.2;
+      for (let i = 0; i < pos.count; i++) {
+        const yLocal = pos.getY(i); // de -H/2 a +H/2
+        const s = (yLocal + H / 2) / H; // normalizado de 0 (base) a 1 (tope)
+        const defX = desplazamientoU * (3 * s * s - 2 * s * s * s);
+        // Preservar radio original en X respecto a su ángulo
+        const z = pos.getZ(i);
+        const r = 0.14;
+        const dxCirc = Math.sqrt(Math.max(0, r * r - z * z));
+        // Recuperar signo original usando uv.x
+        const uTex = mesh.geometry.attributes.uv.getX(i);
+        const signo = Math.sin(uTex * Math.PI * 2) >= 0 ? 1 : -1;
+        pos.setX(i, signo * dxCirc + defX);
+      }
+      pos.needsUpdate = true;
+      mesh.position.x = xBase;
+    }
+
+    function actualizarModelo3D(qVal, tVal) {
+      const escala = parseFloat(document.getElementById('rng-escala').value) || 1.5;
+      const maxQ = estado.serieTiempo.maxAbsQ || 0.1;
+
+      if (estado.modo === 'traslacion') {
+        // Normalizar desplazamiento visual para que siempre se aprecie claro en el pórtico
+        const uVisual = (qVal / maxQ) * 1.15 * (escala / 1.5);
+        losaSuperior.position.x = uVisual;
+        deformarColumna(colIzq, -2.0, uVisual);
+        deformarColumna(colDer, 2.0, uVisual);
+
+        // Vector de fuerza F(t)
+        if (estado.datos.F0 > 0) {
+          flechaFuerza.visible = true;
+          const fInst = Math.sin(estado.datos.wf * tVal);
+          const dir = fInst >= 0 ? 1 : -1;
+          flechaFuerza.setDirection(new THREE.Vector3(dir, 0, 0));
+          flechaFuerza.setLength(Math.max(0.3, Math.abs(fInst) * 1.4), 0.35, 0.22);
+          flechaFuerza.position.x = dir > 0 ? -3.8 : 3.8;
+        } else {
+          flechaFuerza.visible = false;
+        }
+      } else {
+        // Modo rotación: girar bloqueRotacional en el eje Z
+        const thetaVisual = (qVal / maxQ) * 0.45 * (escala / 1.5);
+        bloqueRotacional.rotation.z = -thetaVisual;
+      }
+    }
+
+    function setCamara3D(vista) {
+      estado.animacion.autoRotar = false;
+      controls.autoRotate = false;
+      document.getElementById('btn-auto-rotar').classList.remove('bg-sky-600', 'text-white');
+
+      if (vista === 'iso') {
+        camera.position.set(6.5, 4.8, 8.5);
+      } else if (vista === 'frontal') {
+        camera.position.set(0, 2.6, 10.5);
+      } else if (vista === 'superior') {
+        camera.position.set(0, 11.5, 0.1);
+      }
+      controls.target.set(0, 2.0, 0);
+      controls.update();
+    }
+
+    function toggleAutoRotar() {
+      estado.animacion.autoRotar = !estado.animacion.autoRotar;
+      controls.autoRotate = estado.animacion.autoRotar;
+      controls.autoRotateSpeed = 3.0;
+      const btn = document.getElementById('btn-auto-rotar');
+      if (estado.animacion.autoRotar) {
+        btn.classList.add('bg-sky-600', 'text-white');
+      } else {
+        btn.classList.remove('bg-sky-600', 'text-white');
+      }
+    }
+
+    function togglePlay() {
+      estado.animacion.jugando = !estado.animacion.jugando;
+      const icon = document.getElementById('icon-play-pause');
+      const txt = document.getElementById('txt-play-pause');
+      if (estado.animacion.jugando) {
+        icon.className = 'fa-solid fa-pause';
+        txt.textContent = 'Pausar';
+        estado.animacion.ultimoFrame = performance.now();
+      } else {
+        icon.className = 'fa-solid fa-play';
+        txt.textContent = 'Reanudar';
+      }
+    }
+
+    function reiniciarAnimacion() {
+      estado.animacion.tActual = 0;
+      estado.animacion.ultimoFrame = performance.now();
+      dibujarGrafica2D();
+    }
+
+    function onResize() {
+      const container = document.getElementById('contenedor-3d');
+      if (container && renderer && camera) {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      }
+      dibujarGrafica2D();
+    }
+
+    // Bucle principal de animación
+    function loopAnimacion(ahora) {
+      requestAnimationFrame(loopAnimacion);
+
+      const dt = (ahora - estado.animacion.ultimoFrame) / 1000;
+      estado.animacion.ultimoFrame = ahora;
+
+      if (estado.animacion.jugando) {
+        const vel = parseFloat(document.getElementById('sel-velocidad').value) || 1.0;
+        estado.animacion.tActual += dt * vel;
+        if (estado.animacion.tActual > estado.datos.tmax) {
+          estado.animacion.tActual = 0; // Ciclo continuo
+        }
+      }
+
+      // Interpolar valor actual de q(t) y q'(t)
+      const { t, q, qd } = estado.serieTiempo;
+      if (t.length > 0) {
+        const frac = Math.min(1, Math.max(0, estado.animacion.tActual / estado.datos.tmax));
+        const idx = Math.min(t.length - 1, Math.floor(frac * (t.length - 1)));
+        const qInst = q[idx];
+        const qdInst = qd[idx];
+
+        const esRot = (estado.modo === 'rotacion');
+        document.getElementById('hud-t').textContent = `${estado.animacion.tActual.toFixed(2)} s`;
+        document.getElementById('hud-q').textContent = `${qInst.toFixed(4)} ${esRot ? 'rad' : 'm'}`;
+        document.getElementById('hud-qd').textContent = `${qdInst.toFixed(4)} ${esRot ? 'rad/s' : 'm/s'}`;
+
+        actualizarModelo3D(qInst, estado.animacion.tActual);
+        if (estado.animacion.jugando) {
+          dibujarGrafica2D();
+        }
+      }
+
+      if (controls) controls.update();
+      if (renderer && scene && camera) renderer.render(scene, camera);
+    }
+
+    // Inicialización al cargar la ventana
+    window.onload = function () {
+      iniciarThreeJS();
+      calcularYActualizar();
+      estado.animacion.ultimoFrame = performance.now();
+      requestAnimationFrame(loopAnimacion);
+    };
+  </script>
 </body>
 </html>
